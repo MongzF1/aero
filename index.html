@@ -382,7 +382,44 @@ document.querySelectorAll('.tabs button').forEach(btn => {
     if (tab === 'chan') { $('dot').style.display = 'none'; if (msgs.length) lastSeenMsg = msgs[msgs.length - 1].ts; renderChat(); }
   };
 });
+// Import the functions you need from the SDKs you need
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyBPiFw-7fKLcNW1t_kFO2aSj86o7Otdyjc",
+  authDomain: "aero-chat6789.firebaseapp.com",
+  projectId: "aero-chat6789",
+  storageBucket: "aero-chat6789.firebasestorage.app",
+  messagingSenderId: "319774976527",
+  appId: "1:319774976527:web:3fa766c68b851a6db5d17a"
+}; 
+  function boot() {
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    store = createCloudStore(firebase.firestore());
+  } catch (e) {
+    $('bootAdm').textContent = 'CHANNEL ERROR [' + e.message + ']';
+    return;
+  }
+  startStoreListeners();
+}
+function startStoreListeners() {
+  store.onAdmins((map, fromCache) => {
+    admins = map;
+    const count = Object.keys(ADMINS).filter(k => admins[k]).length;
+    $('bootAdm').textContent = 'CHANNEL [' + store.mode + ']..............[ ' + count + '/2 ENROLLED ]';
+    if (me && admins[me]) { if (!subs.length) enter(); }
+    else if (me && !fromCache) { me = null; ss(SESSION, null); if (subs.length) lock(); }
+    renderAuth();
+  }, err => {
+    $('bootAdm').textContent = 'CHANNEL ERROR [' + ((err && err.code) || 'offline') + ']';
+    flash(err);
+  });
+}
 boot();
+// Initialize Firebase
 </script>
 </body>
 </html>
