@@ -87,6 +87,7 @@
 </style>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 </head>
 <body>
 
@@ -307,7 +308,6 @@ function enter() {
   $('lockScreen').style.display = 'none';
   $('mainScreen').style.display = 'flex';
   $('who').textContent = 'OPERATOR: ' + ADMINS[me].tag;
-  $('resetOther').textContent = 'Reset ' + ADMINS[other()].tag + '’s password';
   subs.push(store.onNotes(list => { notes = list; renderNotes(); }, flash));
   subs.push(store.onMessages(list => {
     msgs = list;
@@ -395,31 +395,86 @@ const firebaseConfig = {
   messagingSenderId: "319774976527",
   appId: "1:319774976527:web:3fa766c68b851a6db5d17a"
 }; 
-  function boot() {
+const operatorByUid = {
+  'g5kCWmbzYrTaVZVacWeDwLtURcx2': 'epic',
+  'itr5pgs3kTNWKADnP0d4fkRJCpz2': 'amigo'
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+store = createCloudStore(firebase.firestore());
+$('resetOther').remove();
+
+function showSignIn() {
+  $('bootAdm').textContent = 'SIGN IN TO A.E.R.O.';
+  $('authForm').innerHTML = `
+    <form id="firebaseLogin">
+      <div class="field">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password"
+               autocomplete="current-password" required>
+      </div>
+      <button class="btn-primary" type="submit">SIGN IN</button>
+    </form>`;
+  $('errorMsg').textContent = '';
+  setStatus('ENTER YOUR FIREBASE ACCOUNT');
+
+  $('firebaseLogin').onsubmit = async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button');
+    button.disabled = true;
+    $('errorMsg').textContent = '';
+
+    try {
+      await auth.signInWithEmailAndPassword(
+        $('loginEmail').value.trim(),
+        $('loginPassword').value
+      );
+    } catch (error) {
+      $('errorMsg').textContent = 'SIGN-IN FAILED (' + error.code + ')';
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+$('lockBtn').onclick = async () => {
   try {
-    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-    store = createCloudStore(firebase.firestore());
-  } catch (e) {
-    $('bootAdm').textContent = 'CHANNEL ERROR [' + e.message + ']';
+    await auth.signOut();
+  } catch (error) {
+    flash(error);
+  }
+};
+
+auth.onAuthStateChanged(user => {
+  if (user && operatorByUid[user.uid]) {
+    me = operatorByUid[user.uid];
+    $('authForm').replaceChildren();
+    $('syncMode').textContent = 'FIRESTORE';
+    setStatus('SIGNED IN');
+    enter();
     return;
   }
-  startStoreListeners();
-}
-function startStoreListeners() {
-  store.onAdmins((map, fromCache) => {
-    admins = map;
-    const count = Object.keys(ADMINS).filter(k => admins[k]).length;
-    $('bootAdm').textContent = 'CHANNEL [' + store.mode + ']..............[ ' + count + '/2 ENROLLED ]';
-    if (me && admins[me]) { if (!subs.length) enter(); }
-    else if (me && !fromCache) { me = null; ss(SESSION, null); if (subs.length) lock(); }
-    renderAuth();
-  }, err => {
-    $('bootAdm').textContent = 'CHANNEL ERROR [' + ((err && err.code) || 'offline') + ']';
-    flash(err);
-  });
-}
-boot();
-// Initialize Firebase
+
+  subs.splice(0).forEach(unsubscribe => unsubscribe());
+  me = null;
+  notes = [];
+  msgs = [];
+  editing = null;
+  lastSeenMsg = 0;
+  for (const id of ['notesList', 'chat']) $(id).replaceChildren();
+  for (const id of ['noteTitle', 'noteBody', 'msgIn']) $(id).value = '';
+  $('dot').style.display = 'none';
+  $('mainScreen').style.display = 'none';
+  $('lockScreen').style.display = 'block';
+  showSignIn();
+
+  if (user) $('errorMsg').textContent = 'THIS ACCOUNT HAS NO ACCESS';
+});
 </script>
 </body>
 </html>
